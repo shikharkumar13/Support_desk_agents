@@ -10,18 +10,25 @@ tools, so the model can never choose whose orders it sees.
 """
 
 import json
+import re
 from pathlib import Path
 
 from crewai.tools import tool
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 ARTICLES_DIR = DATA_DIR / "articles"
+ORDER_ID = re.compile(r"\bA\d{4,}\b", re.I)
 
 
 # ---------------------------------------------------------------- Plain helpers
 
 def clean_order_id(order_id):
     return str(order_id).strip().lstrip("#").upper()
+
+
+def order_ids_in(text):
+    """Return every order number in the text, in capitals and without repeats."""
+    return list(dict.fromkeys(o.upper() for o in ORDER_ID.findall(text)))
 
 
 def find_order(order_id, email):

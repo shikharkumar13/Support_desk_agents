@@ -56,21 +56,23 @@ def read_facts(answer):
 def run_triage(message):
     answer = parse_json(ask_agent(prompts.TRIAGE,
                                   prompts.TRIAGE_TASK.format(message=quoted(message))))
-    topics, order_id = answer.get("topics"), answer.get("order_id")
+    topics, order_ids = answer.get("topics"), answer.get("order_ids")
     if not isinstance(topics, list) or any(t not in TOPICS for t in topics):
         raise BadAnswer("triage gave an unknown topic")
     if not isinstance(answer.get("needs_human"), bool):
         raise BadAnswer("triage did not say whether a person is needed")
-    if order_id is not None and not isinstance(order_id, str):
-        raise BadAnswer("triage gave an unreadable order number")
+    if not isinstance(order_ids, list) or not all(isinstance(o, str) for o in order_ids):
+        raise BadAnswer("triage gave unreadable order numbers")
+    # Triage sometimes misses a number, so Python looks for them as well
+    order_ids = tools.order_ids_in(message) + [tools.clean_order_id(o) for o in order_ids if o.strip()]
     return {"topics": [t for t in TOPICS if t in topics],
-            "order_id": tools.clean_order_id(order_id) if order_id else None,
+            "order_ids": list(dict.fromkeys(order_ids)),
             "needs_human": answer["needs_human"],
             "reason": str(answer.get("reason") or "")}
 
 
-def run_order_agent(email, message, order_id, tool_log):
-    prompt = prompts.ORDER_TASK.format(message=quoted(message), order_id=order_id or "none")
+def run_order_agent(email, message, order_ids, tool_log):
+    prompt = prompts.ORDER_TASK.format(message=quoted(message), order_ids=", ".join(order_ids) or "none")
     return read_facts(parse_json(ask_agent(prompts.ORDER, prompt,
                                            tools.make_order_tools(email, tool_log))))
 

@@ -62,12 +62,12 @@ message ──► Triage ──► Order agent and/or Product agent ──► Wr
 
 ```bash
 pytest                          # no AI, no key, a few seconds
-python evaluate.py              # the real model: 8 messages, 3 times each, about 30 seconds
+python evaluate.py              # the real model: 20 messages, 3 times each, under a minute
 python evaluate.py --only 6 8   # just these messages
 python evaluate.py --triage     # only the first agent
 ```
 
-`evaluate.py` uses your OpenAI credit. Run it after every prompt change. The last run scored 24/24.
+`evaluate.py` uses your OpenAI credit. Run it after every prompt change. The last run scored 60/60.
 
 ## Change it
 

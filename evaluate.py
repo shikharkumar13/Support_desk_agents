@@ -35,7 +35,7 @@ def find_mistakes(result, expect):
 
 
 def triage_mistakes(triage, expect):
-    if expect["status"] == "needs_human":
+    if expect["status"] == "needs_human" and "topics" not in expect:
         return [] if triage["needs_human"] else ["triage did not ask for a person"]
     right = not triage["needs_human"] and triage["topics"] == expect["topics"]
     return [] if right else [f"triage said {triage}"]

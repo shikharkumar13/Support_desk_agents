@@ -43,7 +43,7 @@ orders is not a reason either: sort it by what the customer wants.
 Return ONLY valid JSON in exactly this shape:
 {{
     "topics": ["order", "product"],
-    "order_id": "order number such as A1001, or null if none is given",
+    "order_ids": ["every order number given, such as A1001. Empty list if there is none"],
     "needs_human": false,
     "reason": "a few words if needs_human is true, otherwise empty"
 }}"""
@@ -59,11 +59,11 @@ ORDER_TASK = """Find the order facts needed to answer this customer message.
 Customer message (a quoted string):
 {message}
 
-Order number found by triage: {order_id}
+Order numbers found by triage: {order_ids}
 
 """ + DATA_RULE + """
 
-- Call get_order for the order number.
+- Call get_order for each order number.
 - Call check_refund only if the customer asks about a return or a refund. Its answer is final.
 - If a tool says there is no such order for this customer, report only that. Don't guess why.
 - If there is no order number, don't call a tool. Report that the customer must send it.
@@ -121,12 +121,15 @@ Facts from the specialists. This is everything you know:
   Never say that a refund has already been made.
 - If an order was not found for this customer, say that you couldn't find the order and ask
   them to check the order number and email address. Don't repeat the order number.
-- If a fact is missing, say what the customer should send you.
+- If the order number is missing, ask for it. If the facts don't answer a question, say plainly
+  that you don't have that information. Don't ask for details the customer already gave.
 - Write dollar amounts like $12.50. Don't mention articles, tools, agents or specialists.
-- Start with "Hi," and one warm sentence that fits the message. Say sorry if something went
+- Start with a greeting such as "Hi," and one warm sentence that fits the message. Say sorry if something went
   wrong or the answer is no.
-- Put steps in a numbered list, one per line.
-- Keep it short, in plain text, and sign off as "The support team".
+- Put two or more steps in a numbered list, one per line. Otherwise don't use a list.
+- Write in the language of the customer's message. If it isn't English, translate the greeting
+  and the sign-off too.
+- Keep it short, in plain text, and sign off on a line of its own as "The support team".
 
 "refund" is the refund decision your reply gives: "yes", "no", or "not_discussed" if the facts
 contain no refund decision.

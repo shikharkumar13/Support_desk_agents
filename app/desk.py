@@ -15,7 +15,7 @@ import json
 import sys
 
 from app import agents
-from app.checks import python_checks
+from app.checks import python_checks, refund_decisions
 
 
 def handle_ticket(email, message):
@@ -37,7 +37,9 @@ def handle_ticket(email, message):
                           reason=triage["reason"] or "The message fits none of the topics.")
 
         if "order" in triage["topics"]:
-            facts += agents.run_order_agent(email, message, triage["order_id"], tool_log)
+            facts += agents.run_order_agent(email, message, triage["order_ids"], tool_log)
+            if len(refund_decisions(tool_log)) > 1:  # one reply has room for one refund answer
+                return result("needs_human", reason="The orders have different refund answers.")
         if "product" in triage["topics"]:
             facts += agents.run_product_agent(message, tool_log)
 
@@ -65,7 +67,7 @@ def list_steps(triage, tool_log, notes):
     steps = []
     if triage:
         steps.append(f"[triage] topics: {', '.join(triage['topics']) or 'none'} | "
-                     f"order: {triage['order_id'] or 'none'} | "
+                     f"order: {', '.join(triage['order_ids']) or 'none'} | "
                      f"needs a person: {'yes' if triage['needs_human'] else 'no'}")
     for call in tool_log:
         lines = call["result"].splitlines()

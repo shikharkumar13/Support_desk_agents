@@ -2,7 +2,7 @@ import pytest
 
 from app.checks import python_checks
 
-TRIAGE = {"topics": ["order"], "order_id": "A1001"}
+TRIAGE = {"topics": ["order"], "order_ids": ["A1001"]}
 GET = {"agent": "order", "tool": "get_order", "input": "A1001", "result": "Trail backpack, $89.00, delivered 5 days ago"}
 YES = {"agent": "order", "tool": "check_refund", "input": "A1001", "result": "allowed: full refund of $89.00, day 5 of 30"}
 NO = {**YES, "result": "not allowed: delivered 45 days ago, and the limit is 30 days"}
@@ -39,7 +39,13 @@ def test_unknown_order_number():
 
 def test_order_never_looked_up():
     assert "never looked up" in check("Hello.", "not_discussed", [])[0]
-    assert check("Hello.", "not_discussed", [], {"topics": ["order"], "order_id": None}) == []
+    assert check("Hello.", "not_discussed", [], {"topics": ["order"], "order_ids": []}) == []
+
+
+def test_every_order_must_be_looked_up():
+    both = {"topics": ["order"], "order_ids": ["A1001", "A1002"]}
+    assert check("Hello.", "not_discussed", [GET], both) == ["Order A1002 was never looked up"]
+    assert check("Hello.", "not_discussed", [GET, {**GET, "input": "A1002"}], both) == []
 
 
 def test_two_orders_with_different_decisions():
