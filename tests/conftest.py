@@ -1,0 +1,7 @@
+"""Fixed settings for the tests, so they don't depend on your .env file."""
+
+import os
+
+os.environ["APP_USERNAME"] = "support"
+os.environ["APP_PASSWORD"] = "test-password"
+os.environ["OPENAI_API_KEY"] = "not-a-real-key"

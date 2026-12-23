@@ -1,0 +1,6 @@
+{
+  "A1001": {"email": "anna@example.com", "item": "Trail backpack", "price": "89.00", "status": "delivered", "delivered_days_ago": 5},
+  "A1002": {"email": "ben@example.com", "item": "Rain jacket", "price": "120.00", "status": "delivered", "delivered_days_ago": 45},
+  "A1003": {"email": "carla@example.com", "item": "Headlamp", "price": "35.00", "status": "shipped", "due_in_days": 2},
+  "A1004": {"email": "dev@example.com", "item": "Camping stove", "price": "64.00", "status": "delivered", "delivered_days_ago": 10}
+}
