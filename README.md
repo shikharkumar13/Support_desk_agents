@@ -87,6 +87,8 @@ It peaked at about 190 MB of memory with three messages at once.
 
 ## Put it online with Render
 
+The app is live at https://support-desk-agents-67cq.onrender.com (password needed). These are the steps to set it up again.
+
 1. At OpenAI, make a separate project and key for this app. Set a monthly limit and turn on **Enforce a hard limit**. A message uses about 2,200 input and 340 output tokens on average.
 2. Push this folder to a private GitHub repository.
 3. In [Render](https://render.com), create a **Web Service** from the repository. Choose **Docker** as the language and pick a plan.
