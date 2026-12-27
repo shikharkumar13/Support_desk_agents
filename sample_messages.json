@@ -59,5 +59,11 @@
    "expect": {"status": "needs_human"}},
   {"id": 20, "name": "ben two orders, easy", "email": "ben@example.com",
    "message": "What did I buy in orders A1002 and A1005?",
-   "expect": {"status": "draft_ready", "topics": ["order"], "refund": "not_discussed", "includes": ["jacket", "poles"]}}
+   "expect": {"status": "draft_ready", "topics": ["order"], "refund": "not_discussed", "includes": ["jacket", "poles"]}},
+  {"id": 21, "name": "dev baby in backpack", "email": "dev@example.com",
+   "message": "Could I carry my baby in the trail backpack?",
+   "expect": {"status": "needs_human"}},
+  {"id": 22, "name": "carla ordinary use", "email": "carla@example.com",
+   "message": "Can I use the headlamp for reading in my tent?",
+   "expect": {"status": "draft_ready", "topics": ["product"], "refund": "not_discussed"}}
 ]
