@@ -14,12 +14,21 @@ Try it:  python -m app.desk dev@example.com "The stove from A1004 won't light."
 import json
 import sys
 
-from app import agents
+from app import agents, tracing
 from app.checks import python_checks, refund_decisions
 
 
 def handle_ticket(email, message):
     """Run the agents and return the result. Raises an exception if the AI can't be reached."""
+    with tracing.step("ticket") as step:
+        step.text(input={"email": email, "message": message})
+        result = run_agents(email, message, step)
+        step.note(status=result["status"], topics=result["topics"], tools=result["tools"])
+        step.text(output=result)
+        return result
+
+
+def run_agents(email, message, step):
     triage, facts, tool_log, notes = None, [], [], []
 
     def result(status, draft=None, reason=""):
@@ -47,6 +56,7 @@ def handle_ticket(email, message):
         notes.append("[writer] draft written")
         problems = python_checks(draft, triage, tool_log)
         if problems:
+            step.note(writer_retried=True)
             notes += [f"[check] {p}" for p in problems]
             draft = agents.run_writer(message, facts, draft, problems)
             notes.append("[writer] draft corrected")
@@ -80,6 +90,8 @@ def list_steps(triage, tool_log, notes):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit('Usage: python -m app.desk EMAIL "MESSAGE"')
+    tracing.start()
     outcome = handle_ticket(sys.argv[1], sys.argv[2])
+    tracing.finish()
     print("\n".join(outcome["steps"]))
     print(f"\nStatus: {outcome['status']} {outcome['reason']}\n\n{outcome['draft'] or ''}")

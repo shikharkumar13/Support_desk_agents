@@ -5,3 +5,5 @@ import os
 os.environ["APP_USERNAME"] = "support"
 os.environ["APP_PASSWORD"] = "test-password"
 os.environ["OPENAI_API_KEY"] = "not-a-real-key"
+os.environ["LANGFUSE_PUBLIC_KEY"] = ""  # tests never send traces to the real Langfuse
+os.environ["LANGFUSE_SECRET_KEY"] = ""
