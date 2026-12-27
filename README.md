@@ -2,11 +2,11 @@
 
 Paste in a customer's message and get back a draft reply, plus the facts it is based on. A person reads the draft and decides whether to send it. The app never sends anything and never refunds anyone.
 
-Four AI agents share the work, and each one has only the tools it needs. The orders and help articles are made up. Messages are sent to OpenAI, so use only made-up data.
+Four AI agents share the work, and each one has only the tools it needs. The orders and help articles are made up. Messages are sent to OpenAI, so use only made-up data. You can also trace each step in [Langfuse](#trace-it-with-langfuse), which is optional.
 
 ## Run it
 
-You need Python 3.12 and an OpenAI API key.
+You need Python 3.12 and an OpenAI API key. Langfuse keys are optional.
 
 ```bash
 python3.12 -m venv .venv
@@ -70,20 +70,41 @@ python evaluate.py --triage     # only the first agent
 
 `evaluate.py` uses your OpenAI credit. Run it after every prompt change. The last run scored 60/60.
 
-## See what the agents did
+## Trace it with Langfuse
 
-Tracing with [Langfuse](https://langfuse.com) is optional, and off until you add keys.
+[Langfuse](https://langfuse.com) shows what each agent did, how long it took and what it cost. It is optional, and off until both keys are set.
 
-1. Create a Langfuse project in the EU or US region and make a pair of API keys.
-2. Put `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`.
-3. Run `python evaluate.py --only 1 --runs 1` and open the trace in Langfuse.
+1. Sign up at Langfuse and choose the EU or US region. Create a project, then create API keys in its settings.
+2. Add these lines to `.env`, without quotes. The address must match your region.
 
-| Where it runs | Label | What is sent |
+   ```
+   LANGFUSE_PUBLIC_KEY=pk-lf-...
+   LANGFUSE_SECRET_KEY=sk-lf-...
+   LANGFUSE_BASE_URL=https://us.cloud.langfuse.com
+   ```
+
+   For the EU region, use `https://cloud.langfuse.com`.
+3. If the web app is running, stop it and start it again, so it reads the keys.
+4. Make one trace of each kind. This uses a little OpenAI credit.
+
+   ```bash
+   python evaluate.py --only 1 --runs 1
+   python -m app.desk dev@example.com "The stove from A1004 won't light."
+   ```
+5. In Langfuse, open the project's traces and filter by environment: `evaluation` for the first, `live` for the second. A trace can take a minute to arrive in full.
+
+To turn tracing off, remove the keys and restart.
+
+| Where it runs | Environment | What is sent |
 |---|---|---|
 | Web app, `python -m app.desk` | `live` | Agent and tool names, times, tokens, topics, status, kind of error |
 | `evaluate.py` | `evaluation` | All of that, plus the full text and a pass or fail score |
 
 The live app never sends Langfuse the message, email address, order number or draft. To record a new detail, add its name to `SAFE_ATTRIBUTES` in `app/tracing.py`. Keep real customer messages out of `sample_messages.json`, because `evaluate.py` sends their full text.
+
+- **Nothing arrives?** Look for a line starting with `tracing` in the log or terminal. The usual causes are a wrong key or the other region's address. A Langfuse problem never stops a ticket.
+- **One failed model call in a trace** is expected with `gpt-6-luna`. OpenAI rejects the first call that uses tools, and CrewAI tries again with a setting that works.
+- **Usage:** a message about one topic uses about 23 Langfuse units. The free plan has 50,000 a month, and 50 such messages a day use about 34,500. Messages about two topics and `evaluate.py` runs use more.
 
 ## Change it
 
@@ -99,18 +120,33 @@ docker build -t support-desk .
 docker run --rm --env-file .env -p 8000:8000 support-desk
 ```
 
-It peaked at about 190 MB of memory with three messages at once.
+It peaked at about 190 MB of memory with three messages at once, measured before tracing was added. Tracing added about 30 MB at startup on a Mac.
 
 ## Put it online with Render
 
-The app is live at https://support-desk-agents-67cq.onrender.com (password needed). These are the steps to set it up again.
+The app's address is https://support-desk-agents-67cq.onrender.com (password needed). It only answers while the service is running in Render. These are the steps to set it up again.
 
 1. At OpenAI, make a separate project and key for this app. Set a monthly limit and turn on **Enforce a hard limit**. A message uses about 2,200 input and 340 output tokens on average.
 2. Push this folder to a private GitHub repository.
 3. In [Render](https://render.com), create a **Web Service** from the repository. Choose **Docker** as the language and pick a plan.
-4. Add `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_USERNAME` and a long random `APP_PASSWORD` as environment variables. `OPENAI_MODEL` is `openai/gpt-6-luna` unless you want another model. To trace the live app, also add `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`.
+4. Add the environment variables. `.env` is never uploaded, so the server needs its own copy.
+
+   | Name | Value | Needed? |
+   |---|---|---|
+   | `OPENAI_API_KEY` | The key from step 1 | Yes |
+   | `APP_PASSWORD` | A long random password. The app won't start without it | Yes |
+   | `APP_USERNAME` | The login name | No, `support` if left out |
+   | `OPENAI_MODEL` | The model | No, `openai/gpt-6-luna` if left out |
+   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Your Langfuse keys | Only for tracing |
+   | `LANGFUSE_BASE_URL` | Your region's address, as in `.env` | Only for tracing |
+
 5. Set the health check path to `/health` and auto-deploy to **After CI Checks Pass**.
 6. Open the address. Check that it asks for the password, then send messages 1, 4 and 7 from `sample_messages.json`.
+7. If you added the Langfuse keys, filter by the environment `live` in Langfuse. Expect one trace for each message, with no customer text in it. Then check the memory graph in Render against your plan's limit.
+
+**To add Langfuse to a service that is already running,** add the three `LANGFUSE_` variables in Render, deploy again so the app reads them, and do step 7.
+
+**If the address says "Service Suspended",** resume the service in Render, then check that it is running the latest commit.
 
 To undo a bad release, use Render's rollback, or revert the commit and push.
 
