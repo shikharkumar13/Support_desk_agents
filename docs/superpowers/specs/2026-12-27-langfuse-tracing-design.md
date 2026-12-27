@@ -50,7 +50,7 @@ A local server plays both OpenAI and Langfuse, and the tests search the bytes re
 
 ## Cost and limits
 
-- About 13 to 17 Langfuse units a ticket, so 20,000 to 25,000 a month at 50 tickets a day. The free plan has 50,000. This is an estimate; check it against real use.
+- A real one-topic ticket made 22 observations, so about 23 Langfuse units with the trace itself. At 50 such tickets a day that is about 34,500 a month. The free plan has 50,000. Tickets with both topics and `evaluate.py` runs use more. Six of the 22 are CrewAI counting tokens.
 - Starting the app took about 200 MB of memory with tracing on and 170 MB with it off, measured on a Mac. Check it on Render.
 
 ## Not included

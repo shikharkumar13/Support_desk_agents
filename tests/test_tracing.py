@@ -180,3 +180,13 @@ def test_a_broken_setup_does_not_matter(server, monkeypatch, caplog):
     tracing.start()
     assert tracing.client is None
     assert "tracing is off: ValueError" in caplog.text and "SECRETMSG" not in caplog.text
+
+
+def test_known_steps_keep_their_name_and_others_lose_it():
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    received, provider = InMemorySpanExporter(), tracing.FilteredProvider()
+    provider.add_span_processor(SimpleSpanProcessor(received))
+    for name in ["InputTokenCountResponse", "SECRETMSG"]:  # the first is CrewAI counting tokens
+        provider.get_tracer("test").start_span(name).end()
+    assert [s.name for s in received.get_finished_spans()] == ["InputTokenCountResponse", "step"]

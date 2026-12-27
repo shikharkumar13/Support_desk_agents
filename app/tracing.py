@@ -17,7 +17,8 @@ from opentelemetry.trace import Status
 
 log = logging.getLogger("support_desk")
 
-SAFE_NAME = re.compile(r"ticket|ChatCompletion|(Support Triage Agent|Order Specialist|Product Specialist|"
+SAFE_NAME = re.compile(r"ticket|ChatCompletion|InputTokenCountResponse|"
+                       r"(Support Triage Agent|Order Specialist|Product Specialist|"
                        r"Support Reply Writer)\._execute_core|"
                        r"(get_order|check_refund|list_articles|read_article)\.run")
 SAFE_ATTRIBUTES = re.compile(
