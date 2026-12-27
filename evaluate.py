@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from app import agents, desk
+from app import agents, desk, tracing
 
 SAMPLES = Path(__file__).parent / "sample_messages.json"
 
@@ -42,7 +42,15 @@ def triage_mistakes(triage, expect):
 
 
 def run_once(sample, triage_only):
-    """Return (mistakes, details)."""
+    """Return (mistakes, details), and record them in Langfuse if tracing is on."""
+    with tracing.step("evaluation") as step:
+        step.note(sample=f"{sample['id']} {sample['name']}")
+        mistakes, details = answer_once(sample, triage_only)
+        step.score(not mistakes, "; ".join(mistakes))
+        return mistakes, details
+
+
+def answer_once(sample, triage_only):
     try:
         if triage_only:
             return triage_mistakes(agents.run_triage(sample["message"]), sample["expect"]), ""
@@ -63,6 +71,7 @@ def main():
 
     samples = [s for s in json.loads(SAMPLES.read_text(encoding="utf-8"))
                if not args.only or s["id"] in args.only]
+    tracing.start(with_text=True)  # the samples are made up, so the full text may be sent
     started = time.time()
     with ThreadPoolExecutor(args.workers) as pool:
         jobs = [(s, [pool.submit(run_once, s, args.triage) for _ in range(args.runs)]) for s in samples]
@@ -78,6 +87,7 @@ def main():
                 if details and (mistakes or args.show):
                     print("      " + details.replace("\n", "\n      "))
     print(f"Score: {score}/{len(samples) * args.runs} in {time.time() - started:.0f} s")
+    tracing.finish()
 
 
 if __name__ == "__main__":

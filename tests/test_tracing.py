@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
+import evaluate
 from app import desk, tracing
 
 IMAGE = "data:image/png;base64,U0VDUkVUTVNH"  # Langfuse uploads embedded images separately
@@ -134,6 +135,21 @@ def test_a_failed_model_call_leaves_only_the_kind_of_error(server):
     assert [s for s in SECRETS if s in everything] == []
     ticket = attributes(next(s for s in spans_in(server.sent) if s.name == "ticket"))
     assert "BadRequestError 400" in ticket["langfuse.observation.metadata.error"].string_value
+
+
+def test_evaluation_sends_the_text_and_a_score(server):
+    tracing.start(with_text=True)
+    sample = {"id": 1, "name": "stove", "email": EMAIL, "message": MESSAGE,
+              "expect": {"status": "draft_ready", "topics": ["order"]}}
+    mistakes, _ = evaluate.run_once(sample, triage_only=False)
+    tracing.finish()
+    assert mistakes == ["status is needs_human, expected draft_ready"]
+    spans = spans_in(server.sent)
+    assert b"SECRETMSG" in b"".join(s.SerializeToString() for s in spans)
+    assert {"evaluation", "ticket"} <= {s.name for s in spans}
+    assert labels_in(server.sent) == {"evaluation"}
+    scores = b"".join(body for path, body in server.sent if not path.endswith("/v1/traces"))
+    assert b'"passed"' in scores and b"expected draft_ready" in scores
 
 
 def test_no_keys_no_tracing(server, monkeypatch):
