@@ -120,13 +120,29 @@
   .words { margin: 12px 0 0; }
   .words div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-bottom: 1px solid var(--line); max-width: 46em; }
   .words dt { font-weight: 700; } .words dd { margin: 0; }
-  .journey { list-style: none; counter-reset: j; margin: 24px 0 0; padding: 0; }
-  .journey li { counter-increment: j; position: relative; padding: 0 0 26px 52px; }
-  .journey li::before { content: counter(j); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--py-bg); color: var(--py); border: 1.5px solid var(--py); font-weight: 700; display: grid; place-items: center; }
-  .journey li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 38px; bottom: 6px; border-left: 2px solid var(--line); }
-  .journey h4 { margin: 0 0 4px; font-size: 1.05rem; } .journey p { margin-bottom: 8px; }
-  .journey .where { font: .82rem/1.5 var(--mono); color: var(--soft); margin: 0; } .journey .where code { font-size: 1em; }
-  .journey pre { margin: 0; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font: .8rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 56em; }
+  /* The architecture, step by step */
+  .seq { margin: 24px 0 14px; padding: 16px; } .seq svg { min-width: 860px; }
+  .life { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 5; }
+  .wire.back { stroke-dasharray: 6 4; stroke: var(--soft); }
+  svg .msg { font-size: 13px; paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+  svg .msg.start { text-anchor: start; } .box .msg { stroke: none; }
+  .k-ai { --c: var(--ai); --c-bg: var(--ai-bg); } .k-py { --c: var(--py); --c-bg: var(--py-bg); } .k-person { --c: var(--person); --c-bg: var(--person-bg); }
+  .box.k-person rect { fill: var(--person-bg); stroke: var(--person); }
+  .stages { list-style: none; counter-reset: s; margin: 24px 0 0; padding: 0; }
+  .stage { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  .stage h4 { margin: 0; font-size: 1.12rem; }
+  .stage h4::before { content: counter(s); display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 10px; border-radius: 50%; background: var(--c-bg); color: var(--c); border: 1.5px solid var(--c); font-size: .95rem; }
+  .stage .where { font: .8rem/1.5 var(--mono); color: var(--soft); margin: 4px 0 14px 40px; max-width: none; } .stage .where code { font-size: 1em; }
+  .io { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr); gap: 16px 24px; font-size: .95rem; }
+  .io h5 { margin: 0 0 6px; font-size: .88rem; color: var(--c); } .io p { margin-bottom: 8px; }
+  .io pre { margin: 0 0 8px; padding: 10px 12px; background: var(--bg); border-radius: 7px; font: .76rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .case { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .86rem; color: var(--soft); }
+  .case ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .case li { padding: 1px 9px; border: 1px solid var(--line); border-radius: 5px; } .case .new { background: var(--c-bg); border-color: var(--c); color: var(--text); font-weight: 600; }
+  .turns { list-style: none; margin: 16px 0 18px; padding: 0; max-width: 46em; }
+  .turns li { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); } .turns span { color: var(--text); }
+  .routes td:first-child { font-weight: 400; white-space: normal; width: 32%; }
+  @media (max-width: 800px) { .io { grid-template-columns: minmax(0, 1fr); } .stage .where { margin-left: 0; } }
   .order { margin: 20px 0; padding-left: 2em; max-width: 46em; } .order li { padding: 7px 0; border-bottom: 1px solid var(--line); }
   .order li::marker { color: var(--soft); } .order a { display: inline-block; min-width: 12em; font-weight: 700; }
   @media (max-width: 600px) { .words div { grid-template-columns: minmax(0, 1fr); } .order span { display: block; } }
@@ -214,8 +230,85 @@
   </section>
 
   <section id="arch" aria-labelledby="h-arch">
-    <h2 id="h-arch">The architecture: layers that only look down</h2>
-    <p>Architecture means how the code is divided and which part may use which. Here the parts are stacked in layers.</p>
+    <h2 id="h-arch">The architecture: what happens behind one message</h2>
+    <p><strong>The agents never talk to each other.</strong> Each one answers <code>desk.py</code>, an ordinary Python file that works like an office coordinator with a case folder. It gives an agent the pages it needs, puts the answer in the folder, and decides who goes next.</p>
+    <p>Here is the whole conversation for one message from dev@example.com: “The stove from A1004 won't light. If I can't fix it, can I return it?” Read it from top to bottom. Solid arrows hand work out, and dashed arrows bring answers back.</p>
+    <div class="scroll panel seq"><svg viewBox="0 0 970 688" role="img" aria-label="Sequence: you send the message to desk.py. desk.py calls triage, the order agent, the product agent, the writer and the checks one after another. Each one answers desk.py, never another agent. Then desk.py returns the draft to you."><path class="life" d="M60 58V682"/><path class="life" d="M205 58V682"/><path class="life" d="M350 58V682"/><path class="life" d="M490 58V682"/><path class="life" d="M630 58V682"/><path class="life" d="M770 58V682"/><path class="life" d="M910 58V682"/><path class="wire" d="M64 100H201" marker-end="url(#tip)"/><text class="msg start" x="70" y="89">1. email + message</text><path class="wire" d="M209 142H346" marker-end="url(#tip)"/><text class="msg start" x="215" y="131">2. message</text><path class="wire back" d="M346 184H209" marker-end="url(#tip)"/><text class="msg start" x="215" y="173">order + product, A1004</text><path class="wire" d="M209 226H486" marker-end="url(#tip)"/><text class="msg start" x="215" y="215">3. message + order number A1004</text><g class="box k-py"><rect x="428" y="248" width="124" height="28" rx="6"/><text class="msg" x="490" y="267">uses 2 tools</text></g><path class="wire back" d="M486 312H209" marker-end="url(#tip)"/><text class="msg start" x="215" y="301">facts: $64.00, refund allowed</text><path class="wire" d="M209 354H626" marker-end="url(#tip)"/><text class="msg start" x="215" y="343">4. message</text><g class="box k-py"><rect x="568" y="376" width="124" height="28" rx="6"/><text class="msg" x="630" y="395">reads 2 articles</text></g><path class="wire back" d="M626 440H209" marker-end="url(#tip)"/><text class="msg start" x="215" y="429">facts: steps to light the stove</text><path class="wire" d="M209 482H766" marker-end="url(#tip)"/><text class="msg start" x="215" y="471">5. message + all the facts</text><path class="wire back" d="M766 524H209" marker-end="url(#tip)"/><text class="msg start" x="215" y="513">draft reply + refund answer “yes”</text><path class="wire" d="M209 566H906" marker-end="url(#tip)"/><text class="msg start" x="215" y="555">6. draft + triage result + tool log</text><path class="wire back" d="M906 608H209" marker-end="url(#tip)"/><text class="msg start" x="215" y="597">no problems found</text><path class="wire back" d="M201 650H64" marker-end="url(#tip)"/><text class="msg start" x="70" y="639">7. draft to review</text><g class="box k-person"><rect x="4" y="4" width="112" height="54" rx="8"/><text class="name" x="60" y="28">You</text><text class="sub" x="60" y="47">web page</text></g><g class="box k-py"><rect x="149" y="4" width="112" height="54" rx="8"/><text class="name" x="205" y="28">desk.py</text><text class="sub" x="205" y="47">coordinator</text></g><g class="box k-ai"><rect x="294" y="4" width="112" height="54" rx="8"/><text class="name" x="350" y="28">Triage</text><text class="sub" x="350" y="47">agent</text></g><g class="box k-ai"><rect x="434" y="4" width="112" height="54" rx="8"/><text class="name" x="490" y="28">Order</text><text class="sub" x="490" y="47">agent</text></g><g class="box k-ai"><rect x="574" y="4" width="112" height="54" rx="8"/><text class="name" x="630" y="28">Product</text><text class="sub" x="630" y="47">agent</text></g><g class="box k-ai"><rect x="714" y="4" width="112" height="54" rx="8"/><text class="name" x="770" y="28">Writer</text><text class="sub" x="770" y="47">agent</text></g><g class="box k-py"><rect x="854" y="4" width="112" height="54" rx="8"/><text class="name" x="910" y="28">Checks</text><text class="sub" x="910" y="47">checks.py</text></g></svg></div>
+    <p class="soft">Only one agent works at a time. The product agent starts after the order agent has finished.</p>
+
+    <h3 class="gap">The same message, step by step</h3>
+    <p>Each step shows what goes in, what happens in the background and what comes out. The case folder at the bottom grows as the work goes on, and new items are highlighted.</p>
+    <p class="soft">The tool calls, tool results and draft come from the recorded run above. The facts are examples of what the agents write, because their wording changes from run to run.</p>
+    <ol class="stages"><li class="stage k-py"><h4>The message arrives</h4><p class="where">main.py, <code>create_ticket()</code> → desk.py, <code>handle_ticket()</code></p><div class="io"><div><h5>The app gets</h5><pre>{&quot;email&quot;: &quot;dev@example.com&quot;,
+ &quot;message&quot;: &quot;The stove from A1004
+   won&#x27;t light. ...&quot;}</pre></div><div><h5>In the background</h5><p>The web app checks the size, the password, the input and the daily limit. No AI has run yet.</p><p>Then it calls <code>desk.py</code> and waits. The desk opens an empty case folder for this message.</p></div><div><h5>The app passes on</h5><p>The email address and the message, to the desk.</p></div></div><div class="case"><span>Case folder now:</span><ul><li class=new>message</li><li class=new>email</li></ul></div></li><li class="stage k-ai"><h4>Triage decides who is needed</h4><p class="where">agents.py, <code>run_triage()</code></p><div class="io"><div><h5>Triage gets</h5><p>Only the message. No email address and no tools.</p></div><div><h5>In the background</h5><p>The model finds two questions: “won't light” is about a <strong>product</strong>, and “can I return it” is about an <strong>order</strong>.</p><p>Python then checks that the answer is valid, and searches the message for order numbers itself in case the model missed one.</p></div><div><h5>Triage hands back</h5><pre>{&quot;topics&quot;: [&quot;order&quot;, &quot;product&quot;],
+ &quot;order_ids&quot;: [&quot;A1004&quot;],
+ &quot;needs_human&quot;: false,
+ &quot;reason&quot;: &quot;&quot;}</pre></div></div><div class="case"><span>Case folder now:</span><ul><li>message</li><li>email</li><li class=new>triage result</li></ul></div></li><li class="stage k-ai"><h4>The order agent looks up the order</h4><p class="where">agents.py, <code>run_order_agent()</code>, with tools.py</p><div class="io"><div><h5>The order agent gets</h5><p>The message and the order number A1004 from triage.</p><p>Its two tools are already locked to dev@example.com. The agent isn't told the address.</p></div><div><h5>In the background</h5><p>It asks for a tool, Python runs it, and the agent reads the result:</p><pre>get_order(&quot;A1004&quot;)
+→ Camping stove, $64.00,
+  delivered 10 days ago
+
+check_refund(&quot;A1004&quot;)
+→ allowed: full refund of
+  $64.00, day 10 of 30</pre><p>Python also copies each call into the <strong>tool log</strong>. No agent can change that copy.</p></div><div><h5>The order agent hands back</h5><pre>{&quot;facts&quot;: [
+ &quot;A1004 is a camping stove,
+  $64.00, delivered 10 days ago&quot;,
+ &quot;A full refund of $64.00 is
+  allowed, day 10 of 30&quot;]}</pre></div></div><div class="case"><span>Case folder now:</span><ul><li>message</li><li>email</li><li>triage result</li><li class=new>2 facts</li><li class=new>2 tool calls</li></ul></div></li><li class="stage k-ai"><h4>The product agent finds the fix</h4><p class="where">agents.py, <code>run_product_agent()</code>, with tools.py</p><div class="io"><div><h5>The product agent gets</h5><p>Only the message. It isn't told what the order agent found.</p></div><div><h5>In the background</h5><p>It reads the list of titles first, then opens the articles that fit:</p><pre>list_articles()
+→ 5 titles
+
+read_article(&quot;stove-wont-light&quot;)
+→ steps and a gas warning
+
+read_article(&quot;how-to-return&quot;)
+→ how returns work</pre><p>These three calls go into the tool log too.</p></div><div><h5>The product agent hands back</h5><pre>{&quot;facts&quot;: [
+ &quot;Close the gas valve fully, then
+  open it a quarter turn
+  (stove-wont-light)&quot;,
+ &quot;If you smell gas with the valve
+  closed, stop using the stove
+  (stove-wont-light)&quot;, ...]}</pre></div></div><div class="case"><span>Case folder now:</span><ul><li>message</li><li>email</li><li>triage result</li><li class=new>facts from both</li><li class=new>5 tool calls</li></ul></div></li><li class="stage k-ai"><h4>The writer turns facts into a reply</h4><p class="where">agents.py, <code>run_writer()</code></p><div class="io"><div><h5>The writer gets</h5><p>The message and one list with the facts from both specialists. It has no tools, so this is all it knows about the order.</p></div><div><h5>In the background</h5><p>The model answers both questions in one friendly reply. It must also state separately which refund answer the reply gives, so that Python can check it.</p></div><div><h5>The writer hands back</h5><pre>{&quot;reply&quot;: &quot;Hi, I&#x27;m sorry the stove
+   won&#x27;t light. You can return it
+   for a full refund of $64.00 ...&quot;,
+ &quot;refund&quot;: &quot;yes&quot;}</pre></div></div><div class="case"><span>Case folder now:</span><ul><li>message</li><li>email</li><li>triage result</li><li>facts from both</li><li>5 tool calls</li><li class=new>draft</li></ul></div></li><li class="stage k-py"><h4>Python checks the draft</h4><p class="where">checks.py, <code>python_checks()</code></p><div class="io"><div><h5>The check gets</h5><p>The draft, the triage result and the tool log. It ignores the agents' facts, because an agent could have copied something wrongly.</p></div><div><h5>In the background</h5><ul class="plainlist"><li>Is $64.00 in a tool result? <strong class="py">Yes</strong></li><li>Does the reply name only orders that were found for this customer? <strong class="py">Yes</strong></li><li>Does “yes” match <code>check_refund</code>? <strong class="py">Yes</strong></li><li>Was A1004 really looked up? <strong class="py">Yes</strong></li></ul></div><div><h5>The check hands back</h5><p>An empty list of problems, so the draft passes.</p></div></div><div class="case"><span>Case folder now:</span><ul><li>message</li><li>email</li><li>triage result</li><li>facts from both</li><li>5 tool calls</li><li>draft</li><li class=new>check passed</li></ul></div></li><li class="stage k-person"><h4>You decide</h4><p class="where">desk.py → main.py → page.html</p><div class="io"><div><h5>The app gets</h5><p>The finished result from the desk.</p></div><div><h5>In the background</h5><p>The page shows the draft, the facts and every step. If Langfuse keys are set, the full record of the run goes there too.</p><p>The case folder isn't kept. The next message starts with a new one.</p></div><div><h5>The page receives</h5><pre>{&quot;status&quot;: &quot;draft_ready&quot;,
+ &quot;draft&quot;: &quot;Hi, ...&quot;,
+ &quot;facts&quot;: [...],
+ &quot;steps&quot;: [...], ...}</pre></div></div></li></ol>
+
+    <h3 class="gap">Inside one agent: ask, look, answer</h3>
+    <p>An agent isn't a program that runs all the time. For each task, <code>ask_agent()</code> creates a new one with a role, a task and its tools, and it's gone once it has answered. In between, the model and Python take turns. This is roughly how it goes for the order agent:</p>
+    <ol class="turns">
+      <li class="py"><b>Python</b><span>You are the Order Specialist. Here is the message and the order number A1004. You may use <code>get_order</code> and <code>check_refund</code>.</span></li>
+      <li class="ai"><b>Model</b><span>Please run <code>get_order("A1004")</code>.</span></li>
+      <li class="py"><b>Python</b><span>Camping stove, $64.00, delivered 10 days ago</span></li>
+      <li class="ai"><b>Model</b><span>They want to return it, so please run <code>check_refund("A1004")</code>.</span></li>
+      <li class="py"><b>Python</b><span>allowed: full refund of $64.00, day 10 of 30</span></li>
+      <li class="ai"><b>Model</b><span>I have enough. Here are my facts, as JSON.</span></li>
+    </ol>
+    <p>The model never opens a file or applies the refund rule. It can only ask, and Python does the work. An agent gets at most 8 rounds and 90 seconds. Triage and the writer have no tools, so they normally answer straight away.</p>
+
+    <h3 class="gap">What each part can see</h3>
+    <p>What one part hands back is what the next one works from. Keeping the rest hidden limits the damage if an agent makes a mistake or a customer tries a trick.</p>
+    <div class="scroll"><table class="wide"><thead><tr><th>Who</th><th>Message</th><th>Order numbers from triage</th><th>Email address</th><th>Tool results</th><th>Facts</th><th>Draft</th></tr></thead><tbody><tr><td class="ai">Triage</td><td>Yes</td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td><span class=soft>No</span></td></tr><tr><td class="ai">Order agent</td><td>Yes</td><td>Yes</td><td><span class=soft>No</span></td><td>Its own</td><td><span class=soft>No</span></td><td><span class=soft>No</span></td></tr><tr><td class="ai">Product agent</td><td>Yes</td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td>Its own</td><td><span class=soft>No</span></td><td><span class=soft>No</span></td></tr><tr><td class="ai">Writer</td><td>Yes</td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td><span class=soft>No</span></td><td>Yes</td><td>On a retry</td></tr><tr><td class="py">Python checks</td><td><span class=soft>No</span></td><td>Yes</td><td><span class=soft>No</span></td><td>All</td><td><span class=soft>No</span></td><td>Yes</td></tr></tbody></table></div>
+    <p style="margin-top:14px">The email address is “No” for everyone. Python puts it inside the order tools, so no agent can ask for another customer's orders. An agent only sees an address if the customer typed one in the message.</p>
+
+    <h3 class="gap">If the writer makes a mistake</h3>
+    <p>Suppose the draft had promised $80.00. No tool returned that amount, so the check sends the draft back with the exact problem:</p>
+    <ol class="turns">
+      <li class="ai"><b>Writer</b><span>Yes, you can return it for a full refund of <mark>$80.00</mark>.</span></li>
+      <li class="py"><b>Check</b><span>The amount $80.00 is not in any tool result</span></li>
+      <li class="py"><b>desk.py</b><span>Calls the writer again with the message, the facts, its old draft and that problem.</span></li>
+      <li class="ai"><b>Writer</b><span>Yes, you can return it for a full refund of $64.00.</span></li>
+      <li class="py"><b>Check</b><span>Passed</span></li>
+    </ol>
+    <p>The order and product agents don't run again, because their facts are still in the folder. There is only one retry. If the second draft fails too, a person takes over.</p>
+
+    <h3 class="gap">Different messages, different routes</h3>
+    <p>Triage's answer decides the route, so a message only uses the agents it needs.</p>
+    <div class="scroll"><table class="wide routes"><thead><tr><th>Message</th><th>Who runs</th><th>Why</th><th>Result</th></tr></thead><tbody><tr><td>“The stove from A1004 won't light. If I can't fix it, can I return it?”</td><td><strong>Triage → Order → Product → Writer → Checks</strong></td><td>Two questions, so both specialists run.</td><td>Draft</td></tr><tr><td>“How do I wash my rain jacket?”</td><td><strong>Triage → Product → Writer → Checks</strong></td><td>No order is involved, so the order agent never starts.</td><td>Draft</td></tr><tr><td>“Where is my order A1003?”</td><td><strong>Triage → Order → Writer → Checks</strong></td><td>Nothing to fix. The order agent has no reason to call <code>check_refund</code>, because nobody asked for a refund.</td><td>Draft</td></tr><tr><td>“I want to send back both A1002 and A1005. Can I get my money back?”</td><td><strong>Triage → Order → a person</strong></td><td>One refund is allowed and the other is too late. The desk stops before the writer.</td><td>No draft</td></tr><tr><td>“The stove burned my hand. I'm calling a lawyer.”</td><td><strong>Triage → a person</strong></td><td>An injury always goes to a person, so nobody else runs.</td><td>No draft</td></tr></tbody></table></div>
+
+    <h3 class="gap">How the files fit together</h3>
+    <p>The same design seen as code. The files are stacked in layers, and each file only uses the ones below it.</p>
     <div class="walk" style="margin-top:24px"><svg viewBox="0 0 440 440" role="img" aria-label="main.py calls desk.py. desk.py calls agents.py and checks.py. agents.py uses prompts.py and tools.py. checks.py uses tools.py. tools.py reads the data folder."><path class="wire" d="M220 64V96" marker-end="url(#tip)"/><path class="wire" d="M170 156V188" marker-end="url(#tip)"/><path class="wire" d="M270 156V188" marker-end="url(#tip)"/><path class="wire" d="M75 248V280" marker-end="url(#tip)"/><path class="wire" d="M198 248V280" marker-end="url(#tip)"/><path class="wire" d="M300 248V280" marker-end="url(#tip)"/><path class="wire" d="M265 340V372" marker-end="url(#tip)"/><g class="box k-py"><rect x="120" y="4" width="200" height="56" rx="8"/><text class="name" x="220.0" y="29">main.py</text><text class="sub" x="220.0" y="48">Web page and API</text></g><g class="box k-py"><rect x="120" y="100" width="200" height="56" rx="8"/><text class="name" x="220.0" y="125">desk.py</text><text class="sub" x="220.0" y="144">Runs the agents in order</text></g><g class="box k-ai"><rect x="10" y="192" width="200" height="56" rx="8"/><text class="name" x="110.0" y="217">agents.py</text><text class="sub" x="110.0" y="236">Calls the AI</text></g><g class="box k-py"><rect x="230" y="192" width="200" height="56" rx="8"/><text class="name" x="330.0" y="217">checks.py</text><text class="sub" x="330.0" y="236">Checks the draft</text></g><g class="box k-ai"><rect x="10" y="284" width="140" height="56" rx="8"/><text class="name" x="80.0" y="309">prompts.py</text><text class="sub" x="80.0" y="328">Instructions</text></g><g class="box k-py"><rect x="180" y="284" width="170" height="56" rx="8"/><text class="name" x="265.0" y="309">tools.py</text><text class="sub" x="265.0" y="328">Facts and rules</text></g><g class="box k-plain"><rect x="180" y="376" width="170" height="56" rx="8"/><text class="name" x="265.0" y="401">data/</text><text class="sub" x="265.0" y="420">Orders and articles</text></g></svg>
       <div>
         <p>An arrow means "uses". Requests come in at the top, and each file only knows about the ones below it.</p>
@@ -230,14 +323,6 @@
         <p><strong>It also makes the parts testable.</strong> The tests replace the one function that calls the AI and check everything else for free.</p>
       </div>
     </div>
-
-    <h3 class="gap">One message, from layer to layer</h3>
-    <p>This is the stove message from above again, this time seen from the code. The boxes show the data that is passed on, shortened where you see dots.</p>
-    <ol class="journey"><li><p class="where">page.html</p><h4>The page sends the message</h4><p>You press the button. The page sends the address and the message to the server as JSON.</p><pre>{"email": "dev@example.com",
- "message": "The stove from A1004 won't light. ..."}</pre></li><li><p class="where">main.py, <code>create_ticket()</code></p><h4>The web app lets it in</h4><p>It checks the size, the password, the input and the daily limit. Then it calls <code>handle_ticket()</code> and waits.</p></li><li><p class="where">desk.py and agents.py, <code>run_triage()</code></p><h4>Triage sorts it</h4><p>The first agent reads the message. Python also searches it for order numbers, in case the agent missed one.</p><pre>{"topics": ["order", "product"], "order_ids": ["A1004"],
- "needs_human": false, "reason": ""}</pre></li><li><p class="where">agents.py and tools.py, <code>run_order_agent()</code></p><h4>The order agent collects facts</h4><p>Its tools can only open orders that belong to this address. Python saves every call in the <strong>tool log</strong>, which the agent can't edit.</p><pre>{"agent": "order", "tool": "check_refund", "input": "A1004",
- "result": "allowed: full refund of $64.00, day 10 of 30"}</pre></li><li><p class="where">agents.py and tools.py, <code>run_product_agent()</code></p><h4>The product agent adds its own</h4><p>It reads the list of help articles, then opens the ones that fit. Its facts join the same list.</p></li><li><p class="where">agents.py, <code>run_writer()</code></p><h4>The writer turns facts into a draft</h4><p>It sees the message and the facts, and has no tools. It also states which refund answer it gave.</p><pre>{"reply": "Hi, I'm sorry the stove won't light. ...", "refund": "yes"}</pre></li><li><p class="where">checks.py, <code>python_checks()</code></p><h4>Python checks the draft</h4><p>It compares amounts, order numbers and the refund answer with the tool log. If something is wrong, the writer gets one more try.</p></li><li><p class="where">desk.py, then back to page.html</p><h4>You read it</h4><p>The result goes back the way the message came. The page shows the draft, the facts and the steps, and you decide what to do.</p><pre>{"status": "draft_ready", "draft": "Hi, ...", "facts": [...],
- "steps": ["[triage] topics: order, product ...", ...], ...}</pre></li></ol>
 
     <h3 class="gap">When something goes wrong</h3>
     <p>If the app isn't sure, it hands over to a person. It never shows a draft that failed its checks.</p>
@@ -297,7 +382,7 @@
     <h2 id="h-tests">20 test messages, three runs each</h2>
     <p>The same prompt can work once and fail the next time, so one good run proves little. <code>evaluate.py</code> sends every message through the real model three times. Each dot is one correct run. On 23 December 2026 the score was <strong>60 out of 60</strong>.</p>
     <ul class="dots" id="dots"></ul>
-    <p>The prompts were improved using these messages, so a perfect score here doesn't promise a perfect score on new ones. Another 61 automatic tests check the tools, routing, checks and web app without any AI.</p>
+    <p>The prompts were improved using these messages, so a perfect score here doesn't promise a perfect score on new ones. Another 71 automatic tests check the tools, routing, checks, web app and tracing without any AI.</p>
   </section>
 
   <section id="web" aria-labelledby="h-web">
@@ -320,7 +405,7 @@
     <h2 id="h-read">Read the files in this order</h2>
     <p>Start at the bottom layer and work up. That way, each file uses only files you've already read. Every link opens that stop in the <a href="code-tour.html">code tour</a>, which explains each function with its code, its steps and why it's there.</p>
     <ol class="order"><li><a href="code-tour.html#readme"><code>README.md</code></a><span>What the project is for, and how to run it</span></li><li><a href="code-tour.html#data"><code>data/</code></a><span>The orders, the refund limit and the help articles</span></li><li><a href="code-tour.html#init"><code>app/__init__.py</code></a><span>Settings that load before everything else</span></li><li><a href="code-tour.html#tools"><code>app/tools.py</code></a><span>The four tools and the refund rule</span></li><li><a href="code-tour.html#checks"><code>app/checks.py</code></a><span>How a draft is compared with the facts</span></li><li><a href="code-tour.html#prompts"><code>app/prompts.py</code></a><span>What each agent is told</span></li><li><a href="code-tour.html#agents"><code>app/agents.py</code></a><span>How the AI is called and its answer read</span></li><li><a href="code-tour.html#desk"><code>app/desk.py</code></a><span>The whole process, in one function</span></li><li><a href="code-tour.html#main"><code>app/main.py</code></a><span>The web app, its password and its limits</span></li><li><a href="code-tour.html#page"><code>app/page.html</code></a><span>The form and the result</span></li><li><a href="code-tour.html#tests"><code>tests/</code></a><span>Examples of what the code promises</span></li><li><a href="code-tour.html#evaluate"><code>evaluate.py</code></a><span>How the real AI is scored</span></li><li><a href="code-tour.html#shipping"><code>The other files</code></a><span>Installing, packaging and putting it online</span></li></ol>
-    <p>If you only have a few minutes, read <code>handle_ticket()</code> in <a href="code-tour.html#desk"><code>desk.py</code></a>. It is the first diagram on this page, written as Python.</p>
+    <p>If you only have a few minutes, read <code>run_agents()</code> in <a href="code-tour.html#desk"><code>desk.py</code></a>. It is the first diagram on this page, written as Python.</p>
 
     <h3 class="gap">Every folder and file</h3>
     <p><code>app/</code> does the job, <code>data/</code> holds what the shop knows, and <code>tests/</code> proves that the exact parts work. Only <code>app/</code>, <code>data/</code> and <code>requirements.txt</code> go to the server. Select a file to read about it.</p>
