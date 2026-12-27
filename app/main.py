@@ -19,7 +19,8 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from app import desk
+from app import desk, tracing
+from app.tracing import error_kinds
 
 MAX_MESSAGE = 2000      # characters
 MAX_BODY = 20_000       # bytes, checked before the request is read
@@ -38,14 +39,7 @@ handler.addFilter(logging.Filter("support_desk"))
 logging.basicConfig(handlers=[handler], format="%(asctime)s %(levelname)s %(message)s")
 
 
-def error_kinds(error):
-    """Name an error and what caused it, without its text: 'RuntimeError < AuthenticationError 401'."""
-    kinds = []
-    while error and len(kinds) < 6:
-        kinds.append(f"{type(error).__name__} {getattr(error, 'status_code', '')}".strip())
-        error = error.__cause__ or error.__context__
-    return " < ".join(kinds)
-
+tracing.start()  # does nothing without the Langfuse keys
 
 app = FastAPI(title="Customer Support Desk", docs_url=None, redoc_url=None, openapi_url=None)
 

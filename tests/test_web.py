@@ -99,3 +99,11 @@ def test_no_password_no_start():
     done = subprocess.run([sys.executable, "-c", "import app.main"], capture_output=True, text=True,
                           env={**os.environ, "APP_PASSWORD": ""})
     assert done.returncode != 0 and "APP_PASSWORD is not set" in done.stderr
+
+
+def test_the_web_app_traces_without_text():
+    code = "import app.main; from app import tracing; print(bool(tracing.client), tracing.full_text)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                          env={**os.environ, "LANGFUSE_PUBLIC_KEY": "pk-test", "LANGFUSE_SECRET_KEY": "sk-test",
+                               "LANGFUSE_BASE_URL": "http://127.0.0.1:9"})
+    assert done.stdout.strip() == "True False"
