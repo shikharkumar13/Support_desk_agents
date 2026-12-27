@@ -2,7 +2,7 @@
 
 Paste in a customer's message and get back a draft reply, plus the facts it is based on. A person reads the draft and decides whether to send it. The app never sends anything and never refunds anyone.
 
-Four AI agents share the work, and each one has only the tools it needs. The orders and help articles are made up. Messages are sent to OpenAI, so use only made-up data. You can also trace each step in [Langfuse](#trace-it-with-langfuse), which is optional.
+Four AI agents share the work, and each one has only the tools it needs. The orders and help articles are made up. Messages are sent to OpenAI, and to [Langfuse](#trace-it-with-langfuse) if you turn on tracing, so use only made-up data.
 
 ## Run it
 
@@ -51,7 +51,7 @@ message ──► Triage ──► Order agent and/or Product agent ──► Wr
 | `app/prompts.py` | Every role and task, as plain text |
 | `app/tools.py` | The four tools, and the refund rule |
 | `app/checks.py` | Compares the draft with what the tools really returned |
-| `app/tracing.py` | Sends traces to Langfuse, and keeps customer text out of them |
+| `app/tracing.py` | Sends traces to Langfuse, if the keys are set |
 | `app/main.py`, `app/page.html` | The web app, its password and its limits |
 
 - **Python decides refunds.** The agents only pass the answer on.
@@ -72,7 +72,7 @@ python evaluate.py --triage     # only the first agent
 
 ## Trace it with Langfuse
 
-[Langfuse](https://langfuse.com) shows what each agent did, how long it took and what it cost. It is optional, and off until both keys are set.
+[Langfuse](https://langfuse.com) shows what each agent read and wrote, how long it took and what it cost. It is optional, and off until both keys are set.
 
 1. Sign up at Langfuse and choose the EU or US region. Create a project, then create API keys in its settings.
 2. Add these lines to `.env`, without quotes. The address must match your region.
@@ -91,16 +91,16 @@ python evaluate.py --triage     # only the first agent
    python evaluate.py --only 1 --runs 1
    python -m app.desk dev@example.com "The stove from A1004 won't light."
    ```
-5. In Langfuse, open the project's traces and filter by environment: `evaluation` for the first, `live` for the second. A trace can take a minute to arrive in full.
+5. In Langfuse, open the project's traces and filter by environment: `evaluation` for the first, `live` for the second. Click the `ticket` step to see the message under **Input** and the draft under **Output**. A trace can take a minute to arrive in full.
 
 To turn tracing off, remove the keys and restart.
 
 | Where it runs | Environment | What is sent |
 |---|---|---|
-| Web app, `python -m app.desk` | `live` | Agent and tool names, times, tokens, topics, status, kind of error |
-| `evaluate.py` | `evaluation` | All of that, plus the full text and a pass or fail score |
+| Web app, `python -m app.desk` | `live` | The full text, times, tokens, cost, topics, status and errors |
+| `evaluate.py` | `evaluation` | All of that, plus a pass or fail score |
 
-The live app never sends Langfuse the message, email address, order number or draft. To record a new detail, add its name to `SAFE_ATTRIBUTES` in `app/tracing.py`. Keep real customer messages out of `sample_messages.json`, because `evaluate.py` sends their full text.
+**Langfuse stores everything typed into the app:** the email address, the message, the prompts, the tool results and the draft. This includes the app on Render, if it has the keys. Before using real customer data, remove the keys or filter the traces.
 
 - **Nothing arrives?** Look for a line starting with `tracing` in the log or terminal. The usual causes are a wrong key or the other region's address. A Langfuse problem never stops a ticket.
 - **One failed model call in a trace** is expected with `gpt-6-luna`. OpenAI rejects the first call that uses tools, and CrewAI tries again with a setting that works.
@@ -142,7 +142,7 @@ The app's address is https://support-desk-agents-67cq.onrender.com (password nee
 
 5. Set the health check path to `/health` and auto-deploy to **After CI Checks Pass**.
 6. Open the address. Check that it asks for the password, then send messages 1, 4 and 7 from `sample_messages.json`.
-7. If you added the Langfuse keys, filter by the environment `live` in Langfuse. Expect one trace for each message, with no customer text in it. Then check the memory graph in Render against your plan's limit.
+7. If you added the Langfuse keys, filter by the environment `live` in Langfuse. Expect one trace for each message, with the message and the draft in its `ticket` step. Then check the memory graph in Render against your plan's limit.
 
 **To add Langfuse to a service that is already running,** add the three `LANGFUSE_` variables in Render, deploy again so the app reads them, and do step 7.
 
@@ -158,4 +158,4 @@ To undo a bad release, use Render's rollback, or revert the commit and push.
 | Messages a day, everyone together | 50, counted in memory, so a restart resets it | `app/main.py` |
 | Rounds and time for one agent | 8 rounds, 90 seconds | `app/agents.py` |
 
-The log records the topics, tool names and time taken, never the message or the email address.
+The app's own log records the topics, tool names and time taken, never the message or the email address. Langfuse traces do hold them.

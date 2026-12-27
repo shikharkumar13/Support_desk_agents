@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app import desk, main
+from app import desk, main, tracing
 
 LOGIN = ("support", "test-password")
 TICKET = {"email": "anna@example.com", "message": "Where is my secret order?"}
@@ -101,9 +101,17 @@ def test_no_password_no_start():
     assert done.returncode != 0 and "APP_PASSWORD is not set" in done.stderr
 
 
-def test_the_web_app_traces_without_text():
-    code = "import app.main; from app import tracing; print(bool(tracing.client), tracing.full_text)"
+def test_the_web_app_turns_on_tracing():
+    code = "import app.main; from app import tracing; print(bool(tracing.client))"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                           env={**os.environ, "LANGFUSE_PUBLIC_KEY": "pk-test", "LANGFUSE_SECRET_KEY": "sk-test",
                                "LANGFUSE_BASE_URL": "http://127.0.0.1:9"})
-    assert done.stdout.strip() == "True False"
+    assert done.stdout.strip() == "True"
+
+
+def test_waiting_traces_are_sent_when_the_app_stops(monkeypatch):
+    sent = []
+    monkeypatch.setattr(tracing, "finish", lambda: sent.append(True))
+    with TestClient(main.app):
+        assert sent == []
+    assert sent == [True]

@@ -15,7 +15,7 @@ from app import desk, tracing
 IMAGE = "data:image/png;base64,U0VDUkVUTVNH"  # Langfuse uploads embedded images separately
 MESSAGE = f"SECRETMSG the stove from A1004 won't light {IMAGE}"
 EMAIL = "secretmail@example.com"
-SECRETS = [b"SECRETMSG", b"U0VDUkVUTVNH", b"secretmail", b"A1004"]
+SECRETS = ["SECRETMSG", "U0VDUkVUTVNH", "secretmail", "A1004"]  # must never reach our own log
 
 
 def model_answer(body):
@@ -83,7 +83,7 @@ def server(monkeypatch):
         CrewAIInstrumentor().uninstrument()
         OpenAIInstrumentor().uninstrument()
         tracing.client.shutdown()
-        tracing.client, tracing.full_text = None, False
+        tracing.client = None
     server.shutdown()
 
 
@@ -104,41 +104,55 @@ def labels_in(sent):
             for resource in ExportTraceServiceRequest.FromString(body).resource_spans}
 
 
-def test_live_traces_hold_details_but_no_text(server):
+def test_live_traces_hold_the_text_and_the_details(server):
     tracing.start()
-    assert desk.handle_ticket(EMAIL, MESSAGE)["status"] == "needs_human"
+    result = desk.handle_ticket(EMAIL, MESSAGE)
     tracing.finish()
-    everything = b"".join(path.encode() + body for path, body in server.sent)
-    assert [s for s in SECRETS if s in everything] == []
-
     spans = spans_in(server.sent)
     names = [s.name for s in spans]
-    assert len({s.trace_id for s in spans}) == 1
-    assert names.count("ticket") == 1 and names.count("get_order.run") == 1 and "step" not in names
-    assert names.count("Support Reply Writer._execute_core") == 2
+    assert len({s.trace_id for s in spans}) == 1 and labels_in(server.sent) == {"live"}
+    assert names.count("ticket") == 1 and names.count("get_order.run") == 1
+    assert names.count("Support Reply Writer._execute_core") == 2  # the first draft was wrong
+
     ticket = attributes(next(s for s in spans if s.name == "ticket"))
+    sent = json.loads(ticket["langfuse.observation.input"].string_value)
+    assert sent["email"] == EMAIL and "SECRETMSG the stove from A1004" in sent["message"]
+    assert json.loads(ticket["langfuse.observation.output"].string_value) == result
     assert "needs_human" in ticket["langfuse.observation.metadata.status"].string_value
-    assert "get_order" in str(ticket["langfuse.observation.metadata.tools"])
     assert "langfuse.observation.metadata.writer_retried" in ticket
-    assert labels_in(server.sent) == {"live"}
     calls = [attributes(s) for s in spans if s.name == "ChatCompletion"]
     assert calls and all(c["llm.token_count.total"].int_value == 120 for c in calls)
 
 
-def test_a_failed_model_call_leaves_only_the_kind_of_error(server):
+def test_a_draft_that_passes_is_in_the_output(server, monkeypatch):
+    monkeypatch.setattr(desk, "python_checks", lambda *args: [])
+    tracing.start()
+    assert desk.handle_ticket(EMAIL, MESSAGE)["status"] == "draft_ready"
+    tracing.finish()
+    ticket = attributes(next(s for s in spans_in(server.sent) if s.name == "ticket"))
+    assert "SECRETMSG costs $999.00" in ticket["langfuse.observation.output"].string_value
+
+
+def test_keys_and_passwords_are_never_sent(server):
+    tracing.start()
+    desk.handle_ticket(EMAIL, MESSAGE)
+    tracing.finish()
+    everything = b"".join(body for _, body in server.sent)
+    assert not [s for s in (b"not-a-real-key", b"test-password", b"sk-test") if s in everything]
+
+
+def test_a_failed_model_call_is_recorded(server):
     server.model_fails = True
     tracing.start()
     with pytest.raises(Exception):
         desk.handle_ticket(EMAIL, MESSAGE)
     tracing.finish()
-    everything = b"".join(path.encode() + body for path, body in server.sent)
-    assert [s for s in SECRETS if s in everything] == []
     ticket = attributes(next(s for s in spans_in(server.sent) if s.name == "ticket"))
     assert "BadRequestError 400" in ticket["langfuse.observation.metadata.error"].string_value
 
 
-def test_evaluation_sends_the_text_and_a_score(server):
-    tracing.start(with_text=True)
+def test_evaluation_has_its_own_label_and_a_score(server):
+    tracing.start("evaluation")
     sample = {"id": 1, "name": "stove", "email": EMAIL, "message": MESSAGE,
               "expect": {"status": "draft_ready", "topics": ["order"]}}
     mistakes, _ = evaluate.run_once(sample, triage_only=False)
@@ -168,7 +182,7 @@ def test_langfuse_down_does_not_matter(server, monkeypatch, caplog):
     tracing.finish()
     ours = [r.getMessage() for r in caplog.records if r.name == "support_desk"]
     assert any("Langfuse could not be reached" in line for line in ours)
-    assert not any(s.decode() in line for s in SECRETS for line in ours)
+    assert not any(s in line for s in SECRETS for line in ours)
 
 
 def test_a_broken_setup_does_not_matter(server, monkeypatch, caplog):
@@ -180,13 +194,3 @@ def test_a_broken_setup_does_not_matter(server, monkeypatch, caplog):
     tracing.start()
     assert tracing.client is None
     assert "tracing is off: ValueError" in caplog.text and "SECRETMSG" not in caplog.text
-
-
-def test_known_steps_keep_their_name_and_others_lose_it():
-    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-    received, provider = InMemorySpanExporter(), tracing.FilteredProvider()
-    provider.add_span_processor(SimpleSpanProcessor(received))
-    for name in ["InputTokenCountResponse", "SECRETMSG"]:  # the first is CrewAI counting tokens
-        provider.get_tracer("test").start_span(name).end()
-    assert [s.name for s in received.get_finished_spans()] == ["InputTokenCountResponse", "step"]

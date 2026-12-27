@@ -71,7 +71,7 @@ def main():
 
     samples = [s for s in json.loads(SAMPLES.read_text(encoding="utf-8"))
                if not args.only or s["id"] in args.only]
-    tracing.start(with_text=True)  # the samples are made up, so the full text may be sent
+    tracing.start("evaluation")  # a label of its own, apart from the web app
     started = time.time()
     with ThreadPoolExecutor(args.workers) as pool:
         jobs = [(s, [pool.submit(run_once, s, args.triage) for _ in range(args.runs)]) for s in samples]

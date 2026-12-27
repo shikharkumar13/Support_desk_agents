@@ -2,6 +2,8 @@
 
 Approved 2026-12-27.
 
+> **Changed later on 2026-12-27:** the owner chose to send the full text everywhere, including Render, because details-only traces showed no input or output for messages typed into the web app. The live filter was removed. Everything below about "details only" and the filter describes the first version, which is in the git history (`91fcac0`). The rest still applies.
+
 ## Goal
 
 See what each agent did on a ticket, how long it took and what it cost, and compare prompt changes, without customer text leaving the live app for Langfuse.

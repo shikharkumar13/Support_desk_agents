@@ -1,33 +1,21 @@
 """
 Sends traces to Langfuse, so you can see what each agent did, how long it took and what it cost.
 
-Off unless LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set. Unless start(full_text=True) is
-called, which only evaluate.py does, no customer text leaves the app: a span may keep only
-the names and attributes listed here, and everything else is dropped.
+Off unless LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set. Traces hold the full text: the
+customer's email address and message, the prompts, the tool results and the draft. Our own log
+never does.
 """
 
 import logging
 import os
-import re
 from contextlib import contextmanager
 
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
-from opentelemetry.trace import Status
+from opentelemetry.sdk.trace import TracerProvider
 
 log = logging.getLogger("support_desk")
 
-SAFE_NAME = re.compile(r"ticket|ChatCompletion|InputTokenCountResponse|"
-                       r"(Support Triage Agent|Order Specialist|Product Specialist|"
-                       r"Support Reply Writer)\._execute_core|"
-                       r"(get_order|check_refund|list_articles|read_article)\.run")
-SAFE_ATTRIBUTES = re.compile(
-    r"openinference\.span\.kind|llm\.(model_name|system|provider)|llm\.token_count\..+|"
-    r"langfuse\.(environment|trace\.name|observation\.type|internal\..+)|"
-    r"langfuse\.observation\.metadata\.(status|topics|tools|writer_retried|error)")
-
-client = None       # the Langfuse client, or None while tracing is off
-full_text = False
+client = None  # the Langfuse client, or None while tracing is off
 
 
 def error_kinds(error):
@@ -39,45 +27,6 @@ def error_kinds(error):
     return " < ".join(kinds)
 
 
-# ---------------------------------------------------------------- The live filter
-
-def without_text(span):
-    """Copy a finished span, keeping only what is on the lists above."""
-    name = "crew" if span.name.startswith("Crew_") else span.name
-    errors = [str(e.attributes.get("exception.type")) for e in span.events if e.name == "exception"]
-    return ReadableSpan(
-        name=name if name == "crew" or SAFE_NAME.fullmatch(name) else "step",
-        context=span.context, parent=span.parent, resource=span.resource, kind=span.kind,
-        attributes={k: v for k, v in span.attributes.items() if SAFE_ATTRIBUTES.fullmatch(k)},
-        status=Status(span.status.status_code, ", ".join(errors) or None),
-        start_time=span.start_time, end_time=span.end_time,
-        instrumentation_scope=span.instrumentation_scope)
-
-
-class FilterFirst(SpanProcessor):
-    """Hands Langfuse the filtered copy, so nothing in Langfuse ever sees the original."""
-
-    def __init__(self, inner):
-        self.inner = inner
-
-    def on_start(self, span, parent_context=None):
-        self.inner.on_start(span, parent_context)
-
-    def on_end(self, span):
-        self.inner.on_end(without_text(span))
-
-    def shutdown(self):
-        self.inner.shutdown()
-
-    def force_flush(self, timeout_millis=30000):
-        return self.inner.force_flush(timeout_millis)
-
-
-class FilteredProvider(TracerProvider):
-    def add_span_processor(self, processor):
-        super().add_span_processor(FilterFirst(processor))
-
-
 class SendingFailed(logging.Handler):
     """Replaces the sender's own error, which could quote what it was sending."""
 
@@ -87,9 +36,9 @@ class SendingFailed(logging.Handler):
 
 # ---------------------------------------------------------------- Start and stop
 
-def start(with_text=False):
+def start(label="live"):
     """Turn tracing on if the keys are set. A problem here is logged and never raised."""
-    global client, full_text
+    global client
     public_key, secret_key = os.getenv("LANGFUSE_PUBLIC_KEY"), os.getenv("LANGFUSE_SECRET_KEY")
     if client or not (public_key and secret_key):
         return
@@ -100,15 +49,13 @@ def start(with_text=False):
 
         sender = logging.getLogger("opentelemetry.exporter.otlp.proto.http.trace_exporter")
         sender.handlers, sender.propagate = [SendingFailed(logging.ERROR)], False
-        label = "evaluation" if with_text else "live"
         # The label goes on the resource as well, because the libraries' own spans don't get it
-        resource = Resource.create({"langfuse.environment": label})
-        provider = (TracerProvider if with_text else FilteredProvider)(resource=resource)
+        provider = TracerProvider(resource=Resource.create({"langfuse.environment": label}))
         new_client = Langfuse(public_key=public_key, secret_key=secret_key, tracer_provider=provider,
                               environment=label)
         CrewAIInstrumentor().instrument(tracer_provider=provider)
         OpenAIInstrumentor().instrument(tracer_provider=provider)
-        client, full_text = new_client, with_text
+        client = new_client
     except Exception as e:
         log.warning("tracing is off: %s", error_kinds(e))
 
@@ -138,19 +85,17 @@ class Step:
                 log.warning("tracing: %s", error_kinds(e))
 
     def note(self, **details):
-        """Add details that hold no customer text. New names must also go in SAFE_ATTRIBUTES."""
+        """Add details, such as status="draft_ready"."""
         self._try(lambda: self.span.update(metadata=details))
 
     def text(self, **texts):
-        """Add input= or output=. Ignored unless full text is on."""
-        if full_text:
-            self._try(lambda: self.span.update(**texts))
+        """Add input= or output=."""
+        self._try(lambda: self.span.update(**texts))
 
     def score(self, passed, comment=""):
-        """Mark the whole trace as passed or failed. Ignored unless full text is on."""
-        if full_text:
-            self._try(lambda: self.span.score_trace(name="passed", value=int(passed), data_type="BOOLEAN",
-                                                    comment=comment or None))
+        """Mark the whole trace as passed or failed."""
+        self._try(lambda: self.span.score_trace(name="passed", value=int(passed), data_type="BOOLEAN",
+                                                comment=comment or None))
 
 
 @contextmanager

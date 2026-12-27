@@ -9,6 +9,7 @@ import os
 import secrets
 import threading
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,7 +42,14 @@ logging.basicConfig(handlers=[handler], format="%(asctime)s %(levelname)s %(mess
 
 tracing.start()  # does nothing without the Langfuse keys
 
-app = FastAPI(title="Customer Support Desk", docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    tracing.finish()  # the server is stopping, so send the traces that are still waiting
+
+
+app = FastAPI(title="Customer Support Desk", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
 # ---------------------------------------------------------------- Password
