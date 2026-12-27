@@ -51,6 +51,7 @@ message ──► Triage ──► Order agent and/or Product agent ──► Wr
 | `app/prompts.py` | Every role and task, as plain text |
 | `app/tools.py` | The four tools, and the refund rule |
 | `app/checks.py` | Compares the draft with what the tools really returned |
+| `app/tracing.py` | Sends traces to Langfuse, and keeps customer text out of them |
 | `app/main.py`, `app/page.html` | The web app, its password and its limits |
 
 - **Python decides refunds.** The agents only pass the answer on.
@@ -68,6 +69,21 @@ python evaluate.py --triage     # only the first agent
 ```
 
 `evaluate.py` uses your OpenAI credit. Run it after every prompt change. The last run scored 60/60.
+
+## See what the agents did
+
+Tracing with [Langfuse](https://langfuse.com) is optional, and off until you add keys.
+
+1. Create a Langfuse project in the EU or US region and make a pair of API keys.
+2. Put `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` in `.env`.
+3. Run `python evaluate.py --only 1 --runs 1` and open the trace in Langfuse.
+
+| Where it runs | Label | What is sent |
+|---|---|---|
+| Web app, `python -m app.desk` | `live` | Agent and tool names, times, tokens, topics, status, kind of error |
+| `evaluate.py` | `evaluation` | All of that, plus the full text and a pass or fail score |
+
+The live app never sends Langfuse the message, email address, order number or draft. To record a new detail, add its name to `SAFE_ATTRIBUTES` in `app/tracing.py`. Keep real customer messages out of `sample_messages.json`, because `evaluate.py` sends their full text.
 
 ## Change it
 
@@ -92,7 +108,7 @@ The app is live at https://support-desk-agents-67cq.onrender.com (password neede
 1. At OpenAI, make a separate project and key for this app. Set a monthly limit and turn on **Enforce a hard limit**. A message uses about 2,200 input and 340 output tokens on average.
 2. Push this folder to a private GitHub repository.
 3. In [Render](https://render.com), create a **Web Service** from the repository. Choose **Docker** as the language and pick a plan.
-4. Add `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_USERNAME` and a long random `APP_PASSWORD` as environment variables. `OPENAI_MODEL` is `openai/gpt-6-luna` unless you want another model.
+4. Add `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_USERNAME` and a long random `APP_PASSWORD` as environment variables. `OPENAI_MODEL` is `openai/gpt-6-luna` unless you want another model. To trace the live app, also add `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`.
 5. Set the health check path to `/health` and auto-deploy to **After CI Checks Pass**.
 6. Open the address. Check that it asks for the password, then send messages 1, 4 and 7 from `sample_messages.json`.
 
